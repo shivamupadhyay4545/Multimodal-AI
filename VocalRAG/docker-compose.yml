@@ -1,0 +1,56 @@
+services:
+  # ASR Service (Whisper)
+  asr-service:
+    build: ./asr-service
+    container_name: asr-service
+    ports:
+      - "8001:8001"
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  # TTS Service (Piper)
+  tts-service:
+    build: ./tts-service
+    container_name: tts-service
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./tts-service/models:/app/models
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  # Main Orchestrator
+  orchestrator:
+    build: ./orchestrator
+    container_name: orchestrator
+    ports:
+      - "8081:8080" # Changed: external 8081, internal 8080
+    environment:
+      - ASR_SERVICE=http://asr-service:8001
+      - TTS_SERVICE=http://tts-service:8000
+      - MONGODB_URI=mongodb://mongodb:27017/
+      - OPENAI_API_KEY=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
+    depends_on:
+      - asr-service
+      - tts-service
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  # Frontend
+  frontend:
+    build: ./frontend
+    container_name: frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - orchestrator
+    networks:
+      - app-network
+    restart: unless-stopped
+
+networks:
+  app-network:
+    #zexternal: true # Use existing network
