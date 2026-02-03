@@ -1,12 +1,10 @@
 import os
 
-# Set the environment variable
-# os.environ['GROQ_API_KEY'] = ... removed for security, set via env var
+# Get API key from environment variable
+GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 
-# Check if it's set properly
-#print(os.environ['GROQ_API_KEY'])
-
-GROQ_API_KEY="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"
+if not GROQ_API_KEY:
+    raise ValueError("GROQ_API_KEY environment variable not set")
 
 from groq import Groq
 client = Groq(api_key=GROQ_API_KEY)

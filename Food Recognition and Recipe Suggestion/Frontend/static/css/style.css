@@ -403,35 +403,47 @@ body {
 }
 
 /* Home Button - fixed below header */
+/* Replace the existing .home-button style with this: */
 .home-button {
-    position: fixed;
+    position: absolute;
     top: 20px;
-    /* stays at the top-left corner */
     left: 20px;
-    z-index: 1000;
-
     text-decoration: none;
-    background: var(--card-bg);
+    background: rgba(255, 255, 255, 0.95);
     padding: 10px 18px;
     border-radius: 12px;
     color: var(--text-primary);
     border: 1px solid var(--card-border);
     font-weight: 600;
     backdrop-filter: blur(12px);
+    z-index: 1001;
+    transition: all 0.3s;
     display: inline-flex;
     align-items: center;
     gap: 8px;
-
-    transition: all 0.3s ease;
-    font-size: 0.9rem;
 }
 
 .home-button:hover {
     background: var(--accent-1);
     color: #fff;
     border-color: var(--accent-1);
+    transform: translateY(-2px);
 }
 
+/* Add this for the header to be relative positioned */
+.header {
+    position: relative;
+    background: transparent;
+    padding: 16px 24px;
+}
+
+/* Update header-left to position the button properly */
+.header-left {
+    width: 200px;
+    display: flex;
+    align-items: center;
+    padding-left: 0;
+}
 
 /* Layout */
 .page-layout {

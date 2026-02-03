@@ -1,56 +1,64 @@
+version: "3.9"
+
 services:
-  # ASR Service (Whisper)
-  asr-service:
-    build: ./asr-service
-    container_name: asr-service
+  landing-page:
+    image: nginx:alpine
+    container_name: multimodal-ai-landing-page
     ports:
-      - "8001:8001"
-    networks:
-      - app-network
-    restart: unless-stopped
-
-  # TTS Service (Piper)
-  tts-service:
-    build: ./tts-service
-    container_name: tts-service
-    ports:
-      - "8000:8000"
+      - "8080:80"
     volumes:
-      - ./tts-service/models:/app/models
+      - ./landing-page:/usr/share/nginx/html:ro
     networks:
       - app-network
-    restart: unless-stopped
 
-  # Main Orchestrator
-  orchestrator:
-    build: ./orchestrator
-    container_name: orchestrator
+  vocal-rag-frontend:
+    build: ./vocal-rag-frontend
+    container_name: multimodal-ai-vocal-rag-frontend
     ports:
-      - "8081:8080" # Changed: external 8081, internal 8080
+      - "3000:80"
+    networks:
+      - app-network
+
+  orchestrator:
+    build: .
+    container_name: multimodal-ai-orchestrator
+    ports:
+      - "8081:8080"
     environment:
       - ASR_SERVICE=http://asr-service:8001
       - TTS_SERVICE=http://tts-service:8000
       - MONGODB_URI=mongodb://mongodb:27017/
-      - OPENAI_API_KEY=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
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
     depends_on:
       - asr-service
       - tts-service
     networks:
       - app-network
-    restart: unless-stopped
 
-  # Frontend
-  frontend:
-    build: ./frontend
-    container_name: frontend
+  asr-service:
+    build: ./asr-service
+    container_name: multimodal-ai-asr-service
     ports:
-      - "3000:80"
-    depends_on:
-      - orchestrator
+      - "8001:8001"
     networks:
       - app-network
-    restart: unless-stopped
+
+  tts-service:
+    build: ./tts-service
+    container_name: multimodal-ai-tts-service
+    ports:
+      - "8000:8000"
+    networks:
+      - app-network
+
+  food-recognition:
+    build: ./food-recognition
+    container_name: multimodal-ai-food-recognition
+    ports:
+      - "5000:5000"
+    networks:
+      - app-network
 
 networks:
   app-network:
-    #zexternal: true # Use existing network
+    external: true

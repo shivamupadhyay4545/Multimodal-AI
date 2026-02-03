@@ -13,17 +13,25 @@ from datetime import datetime
 import uuid
 from openai import OpenAI
 import re
+import time
+import csv
 
 app = FastAPI()
 
 # CORS setup for frontend
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[
+        "http://localhost:3000",   # vocal-rag-frontend
+        "http://localhost:8080",   # landing-page
+        "http://127.0.0.1:3000",
+        "http://127.0.0.1:8080",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
 
 # Service URLs
 ASR_SERVICE = os.getenv("ASR_SERVICE", "http://asr-service:8001")
@@ -43,6 +51,23 @@ openai_client = OpenAI(api_key=os.getenv("OPENAI_API_KEY", ""))
 
 # In-memory session store (simple)
 sessions = {}
+
+
+def log_latency(component: str, latency_ms: float):
+    """Log latency to a CSV file"""
+    # Create directory if it doesn't exist
+    log_dir = "benchmark_data"
+    os.makedirs(log_dir, exist_ok=True)
+    
+    filename = os.path.join(log_dir, f"{component}_latency.csv")
+    file_exists = os.path.isfile(filename)
+    
+    with open(filename, mode='a', newline='') as file:
+        writer = csv.writer(file)
+        if not file_exists:
+            writer.writerow(['timestamp', 'latency_ms'])
+        
+        writer.writerow([datetime.utcnow().isoformat(), latency_ms])
 
 
 # ============= UTILITY FUNCTIONS =============
@@ -224,7 +249,10 @@ def bm25_search(query: str, username: str, top_k: int = 8) -> List[str]:
 async def rag_pipeline(query: str, username: str) -> str:
     """Execute RAG pipeline: retrieve chunks + generate answer"""
     # BM25 retrieval
+    start_time = time.time()
     relevant_chunks = bm25_search(query, username, top_k=8)
+    end_time = time.time()
+    log_latency("bm25", (end_time - start_time) * 1000)
     
     if not relevant_chunks:
         return "I don't have any documents to answer your question. Please upload a PDF first."
@@ -244,6 +272,7 @@ Answer: """
     
     # Call ChatGPT
     try:
+        start_time = time.time()
         response = openai_client.chat.completions.create(
             model="gpt-4o-mini",
             messages=[
@@ -253,6 +282,9 @@ Answer: """
             temperature=0.7,
             max_tokens=300
         )
+        end_time = time.time()
+        log_latency("gpt", (end_time - start_time) * 1000)
+
         answer = response.choices[0].message.content.strip()
         
         # Clean markdown formatting
@@ -280,7 +312,11 @@ async def voice_query(
     async with httpx.AsyncClient(timeout=30.0) as client:
         files = {"audio": (audio.filename, await audio.read(), audio.content_type)}
         try:
+            start_time = time.time()
             asr_response = await client.post(f"{ASR_SERVICE}/asr", files=files)
+            end_time = time.time()
+            log_latency("asr", (end_time - start_time) * 1000)
+            
             asr_data = asr_response.json()
             query_text = asr_data.get("text", "")
         except Exception as e:
@@ -295,10 +331,14 @@ async def voice_query(
     # Step 3: TTS - convert answer to speech
     async with httpx.AsyncClient(timeout=30.0) as client:
         try:
+            start_time = time.time()
             tts_response = await client.post(
                 f"{TTS_SERVICE}/tts",
                 data={"text": answer}
             )
+            end_time = time.time()
+            log_latency("tts", (end_time - start_time) * 1000)
+            
             audio_content = tts_response.content
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"TTS failed: {str(e)}")
